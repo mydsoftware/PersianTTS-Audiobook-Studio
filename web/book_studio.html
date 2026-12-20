@@ -1,0 +1,411 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>استودیوی کتاب صوتی فارسی</title>
+<style>
+@font-face{
+font-family:Vazir;
+src:url("fonts/Vazirmatn.woff2") format("woff2");
+}
+:root{
+--bg:#0d1018;
+--panel:#171d2a;
+--panel2:#20283a;
+--line:#303a50;
+--text:#eef1f7;
+--muted:#a3aec2;
+--accent:#ff986b;
+--gold:#ffc36b;
+}
+*{box-sizing:border-box}
+body{
+margin:0;
+background:radial-gradient(circle at 15% 0,#29243a 0,transparent 34%),var(--bg);
+color:var(--text);
+font-family:Vazir,"Segoe UI",sans-serif;
+line-height:1.8;
+}
+main{max-width:1100px;margin:auto;padding:28px 18px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:22px}
+h1{font-size:25px;margin:0}
+h2{font-size:17px;margin:0 0 12px}
+.sub,.hint{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+input,textarea,select{
+width:100%;background:var(--panel2);border:1px solid var(--line);
+border-radius:10px;color:var(--text);padding:11px 12px;font:inherit;outline:none
+}
+textarea{min-height:290px;resize:vertical;line-height:2}
+label{font-size:13px;color:var(--muted);display:block;margin:0 0 7px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.role{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+button{
+border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:700;
+cursor:pointer;background:linear-gradient(90deg,var(--accent),var(--gold));color:#25180f
+}
+button.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+button:disabled{opacity:.5;cursor:wait}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.status{margin-top:12px;color:var(--gold);font-size:13px;white-space:pre-wrap}
+audio{width:100%;margin-top:12px}
+.results a{display:inline-block;color:var(--gold);margin:5px 0 10px}
+.pill{border:1px solid #6b543c;color:var(--gold);border-radius:30px;padding:4px 11px;font-size:12px}
+@media(max-width:700px){
+.row{grid-template-columns:1fr}
+header{align-items:flex-start;flex-direction:column}
+main{padding:18px 12px}
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<div>
+<h1>استودیوی کتاب صوتی</h1>
+<div class="sub">تولید کتاب چندصدایی با موتور محلی پارسی‌گو</div>
+</div>
+<span class="pill" id="connection">در حال اتصال...</span>
+</header>
+
+<section class="panel">
+<h2>۱. مشخصات کتاب</h2>
+<div class="row">
+<div>
+<label>عنوان کتاب</label>
+<input id="bookTitle" value="کتاب صوتی من">
+</div>
+<div>
+<label>شیوه خوانش</label>
+<select id="mode">
+<option value="split">مکث در نشانه‌گذاری‌ها</option>
+<option value="pack">خوانش روان‌تر و یکپارچه</option>
+</select>
+</div>
+</div>
+</section>
+
+<section class="panel">
+<h2>۲. متن کتاب و تفکیک نقش‌ها</h2>
+<p class="hint">
+برای تعیین گوینده از برچسب استفاده کن؛ نمونه:
+[راوی]، [علی]، [مادر].
+برای شروع فصل جدید، یک خط مانند === فصل اول === بنویس.
+متن بدون برچسب به راوی اختصاص داده می‌شود.
+</p>
+<textarea id="bookText" spellcheck="false"
+placeholder="[راوی]
+در یک روز پاییزی، داستان ما آغاز شد.
+
+[علی]
+سلام مادر! امروز خبر خوبی دارم.
+
+[مادر]
+چه خبر خوبی پسرم؟"></textarea>
+<div class="actions">
+<button class="secondary" id="analyze">شناسایی نقش‌ها و فصل‌ها</button>
+</div>
+<div class="hint" id="parseInfo"></div>
+</section>
+
+<section class="panel">
+<h2>۳. انتخاب صدا و سرعت هر نقش</h2>
+<div id="roles" class="roles">
+<div class="hint">ابتدا متن را تحلیل کن.</div>
+</div>
+<div class="hint" style="margin-top:10px">
+سرعت موتور: ۰٫۶ تا ۱٫۵
+</div>
+</section>
+
+<section class="panel">
+<h2>۴. پیش‌نمایش و تولید کتاب</h2>
+<div class="row">
+<div>
+<label>نقش برای پیش‌نمایش</label>
+<select id="previewRole"></select>
+</div>
+<div>
+<label>متن نمونه</label>
+<input id="previewText" value="سلام، به کتاب صوتی ما خوش آمدید.">
+</div>
+</div>
+
+<div class="actions">
+<button class="secondary" id="previewBtn">تولید پیش‌نمایش صدا</button>
+<button id="generateBtn">تولید کتاب صوتی</button>
+</div>
+
+<div id="status" class="status"></div>
+<audio id="player" controls hidden></audio>
+<div id="results" class="results"></div>
+</section>
+
+</main>
+
+<script>
+let voices=[];
+let parsed=[];
+
+const $=id=>document.getElementById(id);
+
+async function init(){
+try{
+const [v,h]=await Promise.all([
+fetch('/api/studio/voices').then(r=>r.json()),
+fetch('/api/studio/health').then(r=>r.json())
+]);
+
+voices=v.voices||[];
+$('connection').textContent=h.ok?'موتور متصل · CPU':'اتصال ناموفق';
+analyze();
+
+}catch(e){
+$('connection').textContent='خطا در اتصال';
+$('status').textContent=String(e);
+}
+}
+
+function parseBook(){
+const raw=$('bookText').value.trim();
+if(!raw)return [];
+
+const blocks=[];
+let current={title:'فصل ۱',text:''};
+
+for(const line of raw.split(/\r?\n/)){
+const m=line.match(/^\s*={3,}\s*(.*?)\s*={3,}\s*$/);
+
+if(m){
+if(current.text.trim())blocks.push(current);
+current={title:m[1]||`فصل ${blocks.length+1}`,text:''};
+}else{
+current.text+=line+'\n';
+}
+}
+
+if(current.text.trim())blocks.push(current);
+
+return blocks.map((ch,ci)=>{
+const segments=[];
+let role='راوی';
+let buffer=[];
+
+function flush(){
+const text=buffer.join('\n').trim();
+if(text)segments.push({role,text});
+buffer=[];
+}
+
+for(const line of ch.text.split(/\r?\n/)){
+const m=line.match(/^\s*\[([^\]]+)\]\s*$/);
+
+if(m){
+flush();
+role=m[1].trim()||'راوی';
+}else{
+buffer.push(line);
+}
+}
+
+flush();
+
+if(!segments.length&&ch.text.trim()){
+segments.push({role:'راوی',text:ch.text.trim()});
+}
+
+return{
+title:ch.title||`فصل ${ci+1}`,
+segments
+};
+
+}).filter(c=>c.segments.length);
+}
+
+function analyze(){
+parsed=parseBook();
+
+const names=[...new Set(
+parsed.flatMap(c=>c.segments.map(s=>s.role))
+)];
+
+$('parseInfo').textContent=
+`${parsed.length} فصل، ${
+parsed.reduce((n,c)=>n+c.segments.length,0)
+} بخش گفتاری، ${names.length} نقش: ${names.join('، ')}`;
+
+const box=$('roles');
+box.innerHTML='';
+
+names.forEach((name,i)=>{
+const div=document.createElement('div');
+div.className='role';
+div.dataset.role=name;
+
+const label=document.createElement('label');
+label.textContent=name;
+div.appendChild(label);
+
+const select=document.createElement('select');
+select.id='voice_'+i;
+
+voices.forEach(v=>{
+const option=document.createElement('option');
+option.value=v.id;
+option.textContent=(v.name||v.id)+(v.builtin?' · آماده':' · سفارشی');
+select.appendChild(option);
+});
+
+if(name==='راوی'){
+const female=voices.find(v=>v.id==='female_narration.wav');
+if(female)select.value=female.id;
+}
+
+div.appendChild(select);
+
+const paceLabel=document.createElement('label');
+paceLabel.textContent='سرعت خوانش';
+paceLabel.style.marginTop='8px';
+div.appendChild(paceLabel);
+
+const range=document.createElement('input');
+range.type='range';
+range.min='0.6';
+range.max='1.5';
+range.step='0.05';
+range.value='1';
+range.id='pace_'+i;
+div.appendChild(range);
+
+const value=document.createElement('div');
+value.className='hint';
+value.textContent='1.00';
+
+range.oninput=()=>value.textContent=Number(range.value).toFixed(2);
+div.appendChild(value);
+box.appendChild(div);
+});
+
+const preview=$('previewRole');
+preview.innerHTML='';
+
+names.forEach(name=>{
+const option=document.createElement('option');
+option.value=name;
+option.textContent=name;
+preview.appendChild(option);
+});
+}
+
+function getSettings(){
+const output={};
+
+[...$('roles').children].forEach((div,i)=>{
+output[div.dataset.role]={
+voice:$('voice_'+i).value,
+pace:Number($('pace_'+i).value)
+};
+});
+
+return output;
+}
+
+$('analyze').onclick=analyze;
+
+$('previewBtn').onclick=async()=>{
+try{
+const role=$('previewRole').value;
+const settings=getSettings()[role];
+
+if(!settings)throw Error('ابتدا نقش‌ها را تحلیل کن.');
+
+$('status').textContent='در حال تولید پیش‌نمایش...';
+
+const response=await fetch('/api/studio/preview',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({
+text:$('previewText').value,
+voice:settings.voice,
+pace:settings.pace,
+mode:$('mode').value
+})
+});
+
+if(!response.ok)throw Error(await response.text());
+
+const blob=await response.blob();
+
+$('player').src=URL.createObjectURL(blob);
+$('player').hidden=false;
+$('status').textContent='پیش‌نمایش آماده است.';
+
+}catch(e){
+$('status').textContent='خطا: '+e.message;
+}
+};
+
+$('generateBtn').onclick=async()=>{
+try{
+if(!parsed.length)analyze();
+if(!parsed.length)throw Error('متن کتاب خالی است.');
+
+$('generateBtn').disabled=true;
+$('status').textContent='تولید کتاب آغاز شد؛ لطفاً منتظر بمان...';
+$('results').innerHTML='';
+
+const payload={
+title:$('bookTitle').value,
+chapters:parsed,
+roles:getSettings(),
+mode:$('mode').value
+};
+
+const response=await fetch('/api/studio/create',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify(payload)
+});
+
+if(!response.ok)throw Error(await response.text());
+
+const data=await response.json();
+
+$('status').textContent='تولید کتاب با موفقیت تمام شد.';
+
+const full=document.createElement('div');
+const a=document.createElement('a');
+
+a.href=data.full_book.url;
+a.textContent='دانلود فایل کامل کتاب · '+data.full_book.duration+' ثانیه';
+a.download='';
+
+full.appendChild(a);
+$('results').appendChild(full);
+
+data.chapters.forEach(ch=>{
+const p=document.createElement('div');
+const link=document.createElement('a');
+
+link.href=ch.url;
+link.textContent=ch.title+' · دانلود فصل ('+ch.duration+' ثانیه)';
+link.download='';
+
+p.appendChild(link);
+$('results').appendChild(p);
+});
+
+}catch(e){
+$('status').textContent='خطا: '+e.message;
+}finally{
+$('generateBtn').disabled=false;
+}
+};
+
+init();
+</script>
+</body>
+</html>

@@ -3,10 +3,22 @@ __pycache__/
 *.pyc
 env/
 
-# Model weights — large binaries, regenerable:
+# Model weights â€” large binaries, regenerable:
 #   model/onnx/  -> scripts/export_unified.py (needs model/v2 + model/g2p)
 #   model/v2, model/g2p -> downloaded from HuggingFace (see README)
-model/
+model/*
+!model/onnx/
+model/onnx/*
+!model/onnx/*.onnx
+!model/onnx/*.onnx.data
+!model/onnx/*.npz
+!model/onnx/*.model
+!model/onnx/*.py
+!model/onnx/*.json
+!model/onnx/README*
+!model/onnx/.gitattributes
+model/onnx/.cache/
+model/onnx/__pycache__/
 
 # Runtime artifacts
 output/
