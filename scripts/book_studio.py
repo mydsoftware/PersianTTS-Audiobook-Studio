@@ -31,9 +31,10 @@ class RoleConfig(BaseModel):
 
 
 class Segment(BaseModel):
-    role: str = "راوی"
+    role: str = "\u0631\u0627\u0648\u06cc"
     text: str
-
+    read_text: str | None = None
+    pause_after: float = Field(default=0.45, ge=0.0, le=5.0)
 
 class Chapter(BaseModel):
     title: str
@@ -49,10 +50,10 @@ class BookRequest(BaseModel):
 
 class PreviewRequest(BaseModel):
     text: str
+    read_text: str | None = None
     voice: str
     pace: float = Field(default=1.0, ge=0.6, le=1.5)
     mode: str = "split"
-
 
 def api(path, method="GET", payload=None):
     data = None
@@ -248,6 +249,53 @@ def combine_wavs(blobs, target, pause):
     }
 
 
+def combine_wavs_variable(blobs, pauses, target):
+    if not blobs:
+        raise ValueError("No audio generated")
+
+    arrays = []
+    rate = None
+
+    for index, blob in enumerate(blobs):
+        audio, sr = sf.read(
+            io.BytesIO(blob),
+            dtype="float32",
+            always_2d=False
+        )
+
+        if audio.ndim == 2:
+            audio = audio.mean(axis=1)
+
+        if rate is None:
+            rate = sr
+        elif rate != sr:
+            raise ValueError("Audio sample-rate mismatch")
+
+        if len(audio):
+            arrays.append(audio)
+
+        if index < len(blobs) - 1:
+            pause = float(pauses[index]) if index < len(pauses) else 0.0
+            pause = max(0.0, min(5.0, pause))
+            if pause > 0:
+                arrays.append(
+                    np.zeros(int(rate * pause), dtype=np.float32)
+                )
+
+    if not arrays:
+        raise ValueError("No audio generated")
+
+    merged = np.concatenate(arrays)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(target), merged, rate, subtype="PCM_16")
+
+    return {
+        "duration": round(len(merged) / rate, 2),
+        "sample_rate": rate
+    }
+
+
+
 @app.get("/")
 def index():
     if not WEB.is_file():
@@ -278,7 +326,10 @@ def preview(req: PreviewRequest):
     if len(req.text) > 4000:
         raise HTTPException(400, "متن پیش‌نمایش بیش از حد طولانی است.")
 
-    blobs = synthesize(req.text, req.voice, req.pace, req.mode)
+    preview_text = (req.read_text or "").strip() or req.text.strip()
+    blobs = synthesize(
+        preview_text, req.voice, req.pace, req.mode
+    )
 
     target = OUTPUT / "_preview.wav"
     combine_wavs(blobs, target, 0.25)
@@ -290,13 +341,14 @@ def preview(req: PreviewRequest):
     )
 
 
+
 @app.post("/api/studio/create")
 def create_book(req: BookRequest):
     if not req.chapters:
-        raise HTTPException(400, "حداقل یک فصل لازم است.")
+        raise HTTPException(400, "????? ?? ??? ???? ???.")
 
     if not req.roles:
-        raise HTTPException(400, "نقش‌ها فاقد تنظیم صدا هستند.")
+        raise HTTPException(400, "?????? ???? ????? ??? ?????.")
 
     book_id = uuid.uuid4().hex[:10]
     folder = OUTPUT / book_id
@@ -307,58 +359,91 @@ def create_book(req: BookRequest):
 
     try:
         for ci, chapter in enumerate(req.chapters, 1):
-            chapter_audio = []
+            segment_audio = []
+            segment_pauses = []
+
             chapter_dir = folder / f"chapter_{ci:02d}"
             chapter_dir.mkdir(parents=True, exist_ok=True)
 
             segment_manifest = []
 
             for si, segment in enumerate(chapter.segments, 1):
-                text = segment.text.strip()
-                if not text:
+                original_text = segment.text.strip()
+
+                if not original_text:
                     continue
 
-                role = segment.role.strip() or "راوی"
+                reading_text = (
+                    (segment.read_text or "").strip()
+                    or original_text
+                )
+
+                role = segment.role.strip() or "\u0631\u0627\u0648\u06cc"
                 settings = req.roles.get(role)
 
                 if settings is None:
                     raise HTTPException(
                         400,
-                        f"صدایی برای نقش {role} انتخاب نشده است."
+                        f"????? ???? ??? {role} ?????? ???? ???."
                     )
 
                 blobs = synthesize(
-                    text,
+                    reading_text,
                     settings.voice,
                     settings.pace,
                     req.mode
                 )
 
+                if not blobs:
+                    raise ValueError(
+                        f"No audio generated for segment {si}"
+                    )
+
+                # Preserve every internal TTS part.
                 for pi, blob in enumerate(blobs, 1):
                     part_file = chapter_dir / (
                         f"segment_{si:03d}_part_{pi:02d}.wav"
                     )
                     part_file.write_bytes(blob)
-                    chapter_audio.append(blob)
+
+                # Join internal parts of this dialogue.
+                # This pause is independent of the next dialogue's pause.
+                segment_file = chapter_dir / (
+                    f"segment_{si:03d}.wav"
+                )
+
+                segment_stats = combine_wavs(
+                    blobs,
+                    segment_file,
+                    0.25
+                )
+
+                segment_audio.append(segment_file.read_bytes())
+                segment_pauses.append(segment.pause_after)
 
                 segment_manifest.append({
                     "index": si,
                     "role": role,
-                    "text": text,
+                    "text": original_text,
+                    "read_text": segment.read_text,
                     "voice": settings.voice,
                     "pace": settings.pace,
-                    "parts": len(blobs)
+                    "pause_after": segment.pause_after,
+                    "parts": len(blobs),
+                    "file": segment_file.name,
+                    **segment_stats
                 })
 
-            if not chapter_audio:
+            if not segment_audio:
                 continue
 
             chapter_file = folder / f"chapter_{ci:02d}.wav"
 
-            stats = combine_wavs(
-                chapter_audio,
-                chapter_file,
-                0.45
+            # Variable pause is applied only between dialogues.
+            stats = combine_wavs_variable(
+                segment_audio,
+                segment_pauses,
+                chapter_file
             )
 
             chapter_results.append({
@@ -380,7 +465,7 @@ def create_book(req: BookRequest):
             )
 
         if not all_chapters:
-            raise HTTPException(400, "هیچ صدایی تولید نشد.")
+            raise HTTPException(400, "??? ????? ????? ???.")
 
         full_name = safe_name(req.title) + "_full.wav"
         full_file = folder / full_name
